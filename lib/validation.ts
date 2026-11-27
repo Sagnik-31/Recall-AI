@@ -1,0 +1,3 @@
+import { z } from 'zod';
+export const generateSchema = z.object({ title: z.string().min(1).max(160), sourceText: z.string().min(80).max(50000), type: z.enum(['flashcards','notes','quiz']), count: z.number().int().min(1).max(30).default(10), difficulty: z.enum(['Easy','Medium','Hard']).default('Medium') });
+export type Generated = { flashcards?: { question: string; answer: string; topic: string; difficulty: string }[]; notes?: { topic: string; concepts: { title: string; explanation: string; definition?: string; example?: string }[] }[]; quiz?: { question: string; options: string[]; correctAnswer: string; explanation: string; difficulty: string }[]; summary?: string };

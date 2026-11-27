@@ -1,0 +1,4 @@
+import { createCipheriv,createDecipheriv,randomBytes } from 'crypto';
+function key(){const raw=process.env.WEBHOOK_SECRET_ENCRYPTION_KEY;if(!raw||!/^[a-fA-F0-9]{64}$/.test(raw))throw new Error('WEBHOOK_SECRET_ENCRYPTION_KEY must be a 32-byte hex key.');return Buffer.from(raw,'hex');}
+export function encryptSecret(value:string){const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key(),iv),data=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return `v1:${iv.toString('hex')}:${cipher.getAuthTag().toString('hex')}:${data.toString('hex')}`;}
+export function decryptSecret(value:string){const [version,iv,tag,data]=value.split(':');if(version!=='v1'||!iv||!tag||!data)throw new Error('Invalid encrypted webhook secret.');const decipher=createDecipheriv('aes-256-gcm',key(),Buffer.from(iv,'hex'));decipher.setAuthTag(Buffer.from(tag,'hex'));return Buffer.concat([decipher.update(Buffer.from(data,'hex')),decipher.final()]).toString('utf8');}
