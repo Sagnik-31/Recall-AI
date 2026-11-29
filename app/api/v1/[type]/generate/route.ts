@@ -5,6 +5,7 @@ import { generate } from '@/lib/ai';
 import { saveGenerated } from '@/lib/save-generated';
 import { dispatch } from '@/lib/webhooks';
 import { readJson, RequestBodyError } from '@/lib/request';
+import { GeminiRequestError } from '@/lib/gemini-errors';
 
 export const maxDuration = 60;
 const pathTypes: Record<string, 'flashcards' | 'notes' | 'quiz'> = {
@@ -33,6 +34,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ typ
     return NextResponse.json({ data: { studySetId, ...result } }, { status: 201 });
   } catch (error) {
     if (error instanceof RequestBodyError) return NextResponse.json({ error: { code: error.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'INVALID_JSON', message: error.message } }, { status: error.status });
+    if (error instanceof GeminiRequestError) return NextResponse.json({ error: { code: error.responseStatus === 429 ? 'RATE_LIMITED' : 'UPSTREAM_UNAVAILABLE', message: error.message } }, { status: error.responseStatus });
     return NextResponse.json({ error: { code: 'GENERATION_FAILED', message: error instanceof Error ? error.message : 'Could not generate study materials.' } }, { status: 500 });
   }
 }

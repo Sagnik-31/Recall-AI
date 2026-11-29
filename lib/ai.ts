@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import type { Generated } from './validation';
+import { GeminiRequestError } from './gemini-errors';
 const card = z.object({ question: z.string(), answer: z.string(), topic: z.string(), difficulty: z.string() });
 const note = z.object({ topic: z.string(), concepts: z.array(z.object({ title: z.string(), explanation: z.string(), definition: z.string().optional(), example: z.string().optional() })) });
 const quiz = z.object({ question: z.string(), options: z.array(z.string()).length(4), correctAnswer: z.string(), explanation: z.string(), difficulty: z.string() });
@@ -11,7 +12,7 @@ export async function generate(input: { title:string; sourceText:string; type:'f
   const prompt = `Create ${input.count} ${input.type} for the requested ${input.difficulty} difficulty from the supplied study source only. Avoid repetition. Return valid JSON matching this shape: ${schema}. For quizzes correctAnswer must equal one option exactly. Title: ${input.title}\nSOURCE:\n${input.sourceText}`;
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':key}, body:JSON.stringify({ contents:[{parts:[{text:prompt}]}], generationConfig:{responseMimeType:'application/json', temperature:0.4} }), signal: AbortSignal.timeout(60000) });
-  if (!response.ok) throw new Error(`Gemini request failed (${response.status}).`);
+  if (!response.ok) throw new GeminiRequestError(response.status);
   const body = await response.json();
   const raw = body.candidates?.[0]?.content?.parts?.map((p:{text?:string})=>p.text||'').join('');
   if (!raw) throw new Error('Gemini returned an empty response.');

@@ -4,7 +4,10 @@ import { generateSchema } from '@/lib/validation';
 import { generate } from '@/lib/ai';
 import { saveGenerated } from '@/lib/save-generated';
 import { dispatch } from '@/lib/webhooks';
-import { readJson, RequestBodyError } from '@/lib/request';
+import { RequestBodyError } from '@/lib/request';
+import { parseStudioInput } from '@/lib/studio-input';
+import { StudyFileInputError } from '@/lib/study-files';
+import { GeminiRequestError } from '@/lib/gemini-errors';
 
 export const maxDuration = 60;
 
@@ -12,7 +15,7 @@ export async function POST(request: Request) {
   try {
     const user = await currentUser();
     if (!user) return NextResponse.json({ error: 'Sign in to generate and save a study set.' }, { status: 401 });
-    const parsed = generateSchema.safeParse(await readJson(request));
+    const parsed = generateSchema.safeParse(await parseStudioInput(request));
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid generation request.' }, { status: 400 });
 
     const input = parsed.data;
@@ -26,6 +29,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: { id: studySetId, ...result } }, { status: 201 });
   } catch (error) {
     if (error instanceof RequestBodyError) return NextResponse.json({ error: error.message }, { status: error.status });
+    if (error instanceof StudyFileInputError) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error instanceof GeminiRequestError) return NextResponse.json({ error: error.message }, { status: error.responseStatus });
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Generation failed.' }, { status: 500 });
   }
 }

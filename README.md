@@ -54,7 +54,7 @@ Import the repository into Vercel, configure the environment variables above for
 
 ## Limitations
 
-- File upload and parsing are not implemented; use the text editor for now.
+- The creator accepts up to 3 `.pptx` and `.pdf` files, with text extraction only. Scanned PDFs and text embedded only in images need OCR, which is not implemented.
 - Dashboard quiz attempt history is not wired into the UI yet.
 - Webhook failure outcomes are logged and transient delivery failures are retried up to three times with a short in-request backoff; persistent scheduled retries are not implemented.
 - Webhook secrets are encrypted at rest using AES-256-GCM and `WEBHOOK_SECRET_ENCRYPTION_KEY`; protect this key and keep a secure backup because losing it makes existing webhook secrets unreadable.
