@@ -7,8 +7,14 @@ export function makePdf(pages: string[]) {
   pages.forEach((text, index) => {
     const pageId = 4 + index * 2;
     const contentId = pageId + 1;
-    const escaped = text.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)');
-    const stream = `BT /F1 12 Tf 72 720 Td (${escaped}) Tj ET`;
+    const characters = Array.from(text);
+    const chunks: string[] = [];
+    for (let offset = 0; offset < characters.length; offset += 80) chunks.push(characters.slice(offset, offset + 80).join(''));
+    const operations = chunks.map(chunk => {
+      const escaped = chunk.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)');
+      return `BT /F1 12 Tf 72 720 Td (${escaped}) Tj ET`;
+    }).join('\n');
+    const stream = operations;
     objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>`;
     objects[contentId] = `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`;
   });

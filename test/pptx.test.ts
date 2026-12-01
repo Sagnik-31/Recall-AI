@@ -22,7 +22,7 @@ test('rejects invalid file types, empty uploads, and files over the per-file siz
 
 test('handles textless slides, enforces presentation count, and combines named sources', () => {
   assert.equal(extractPowerPointText(makePresentation('', '')), '');
-  assert.throws(() => assertStudyFileCount(4), /no more than 3/);
+  assert.throws(() => assertStudyFileCount(6), /no more than 5/);
   assert.throws(() => combineStudySources([{ filename: 'empty.pptx', text: '  ' }]), /No readable text/);
   const combined = combineStudySources([
     { filename: 'biology.pptx', text: 'Cell respiration '.repeat(4) },

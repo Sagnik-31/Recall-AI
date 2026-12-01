@@ -18,15 +18,18 @@ export async function parseStudioInput(request: Request): Promise<unknown> {
 
   const files = rawFiles as File[];
   const sources: { filename: string; text: string }[] = [];
-  let totalFileBytes = 0;
   for (const file of files) {
     const isPdf = file.name.toLowerCase().endsWith('.pdf');
     if (isPdf) validatePdfFileMetadata(file);
     else validatePresentationFileMetadata(file);
-    totalFileBytes += file.size;
-    if (totalFileBytes > MAX_STUDY_FILES_BYTES) {
-      throw new StudyFileInputError('The combined study files exceed the 4 MB upload limit.');
-    }
+  }
+  const totalFileBytes = files.reduce((total, file) => total + file.size, 0);
+  if (totalFileBytes > MAX_STUDY_FILES_BYTES) {
+    throw new StudyFileInputError('The combined study files exceed the 4 MB upload limit.');
+  }
+
+  for (const file of files) {
+    const isPdf = file.name.toLowerCase().endsWith('.pdf');
     const bytes = new Uint8Array(await file.arrayBuffer());
     const text = isPdf ? await extractPdfText(bytes) : extractPowerPointText(bytes);
     sources.push({ filename: file.name, text });

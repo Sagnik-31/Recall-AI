@@ -1,14 +1,12 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { safeNextPath } from '@/lib/auth-path';
+import { completeAuthCallback } from '@/lib/auth-callback';
 
-type CallbackOtpType = 'email' | 'magiclink' | 'signup' | 'invite' | 'recovery' | 'email_change';
-
-const allowedOtpTypes = new Set<CallbackOtpType>([
-  'email', 'magiclink', 'signup', 'invite', 'recovery', 'email_change',
-]);
-
-function dashboardRedirect(request: NextRequest, failed = false) {
-  const destination = new URL('/dashboard', request.url);
+function callbackRedirect(request: NextRequest, failed = false) {
+  const destination = failed
+    ? new URL('/login', request.url)
+    : new URL(safeNextPath(request.nextUrl.searchParams.get('next')), request.url);
   if (failed) destination.searchParams.set('auth_error', 'callback');
   return NextResponse.redirect(destination);
 }
@@ -32,31 +30,15 @@ function logCallbackFailure(
 }
 
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get('code');
-  const tokenHash = request.nextUrl.searchParams.get('token_hash');
-  const token = request.nextUrl.searchParams.get('token');
-  const email = request.nextUrl.searchParams.get('email');
-  const otpType = request.nextUrl.searchParams.get('type');
-  const providerError = request.nextUrl.searchParams.get('error');
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !anonKey) {
     logCallbackFailure(request, 'configuration', new Error('Missing Supabase public configuration'));
-    return dashboardRedirect(request, true);
+    return callbackRedirect(request, true);
   }
 
-  if (providerError) {
-    logCallbackFailure(request, 'provider_redirect', { code: request.nextUrl.searchParams.get('error_code') ?? 'provider_error' });
-    return dashboardRedirect(request, true);
-  }
-
-  if (!code && !(otpType && allowedOtpTypes.has(otpType as CallbackOtpType) && (tokenHash || (token && email)))) {
-    logCallbackFailure(request, 'missing_or_invalid_parameters', new Error('No supported authentication parameters'));
-    return dashboardRedirect(request, true);
-  }
-
-  const response = dashboardRedirect(request);
+  const response = callbackRedirect(request);
   const supabase = createServerClient(url, anonKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
@@ -68,27 +50,10 @@ export async function GET(request: NextRequest) {
     },
   });
 
-  try {
-    if (code) {
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (error) {
-        logCallbackFailure(request, 'exchange_code', error);
-        return dashboardRedirect(request, true);
-      }
-      return response;
-    }
-
-    const { error } = tokenHash
-      ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType as CallbackOtpType })
-      : await supabase.auth.verifyOtp({ email: email!, token: token!, type: otpType as CallbackOtpType });
-    if (error) {
-      logCallbackFailure(request, 'verify_token_hash', error);
-      return dashboardRedirect(request, true);
-    }
-
-    return response;
-  } catch (error) {
-    logCallbackFailure(request, code ? 'exchange_code' : 'verify_token', error);
-    return dashboardRedirect(request, true);
+  const result = await completeAuthCallback(supabase.auth, request.nextUrl.searchParams);
+  if (!result.ok) {
+    logCallbackFailure(request, result.stage, result.error);
+    return callbackRedirect(request, true);
   }
+  return response;
 }

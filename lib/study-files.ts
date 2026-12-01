@@ -1,4 +1,5 @@
-export const MAX_STUDY_FILES = 3;
+export const MAX_STUDY_FILES = 5;
+export const MAX_PDF_PAGES = 150;
 export const MAX_STUDY_FILE_BYTES = 3 * 1024 * 1024;
 export const MAX_STUDY_FILES_BYTES = 4 * 1024 * 1024;
 export const MAX_STUDY_REQUEST_BYTES = 4.25 * 1024 * 1024;
@@ -8,7 +9,7 @@ export class StudyFileInputError extends Error {}
 
 export function assertStudyFileCount(count: number) {
   if (count < 1) throw new StudyFileInputError('Choose at least one study file.');
-  if (count > MAX_STUDY_FILES) throw new StudyFileInputError('Upload no more than 3 study files at a time.');
+  if (count > MAX_STUDY_FILES) throw new StudyFileInputError('Upload no more than 5 study files at a time.');
 }
 
 export function validateStudyFileMetadata(

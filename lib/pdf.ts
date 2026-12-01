@@ -1,7 +1,6 @@
 import { extractText, getDocumentProxy } from 'unpdf';
-import { StudyFileInputError, validateStudyFileMetadata } from './study-files';
+import { MAX_PDF_PAGES, StudyFileInputError, validateStudyFileMetadata } from './study-files';
 
-const MAX_PDF_PAGES = 100;
 const MAX_PDF_IMAGE_SIZE = 1_000_000;
 
 export function validatePdfFileMetadata(file: { name: string; type: string; size: number }) {

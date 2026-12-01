@@ -1,38 +1,50 @@
 import 'server-only';
 import { db } from './supabase';
 import type { Generated } from './validation';
-type GenerationInput = { title: string; sourceText: string; type: 'flashcards' | 'notes' | 'quiz'; count: number; difficulty: 'Easy' | 'Medium' | 'Hard' };
+import { saveGeneratedWithStore, SaveGeneratedError, type GeneratedInput, type SaveGeneratedStore } from './save-generated-core';
 
-export async function saveGenerated(userId: string, input: GenerationInput, result: Generated): Promise<string> {
+export async function saveGenerated(userId: string, input: GeneratedInput, result: Generated): Promise<string> {
   const client = db();
-  const { data: set, error: setError } = await client.from('study_sets').insert({
-    user_id: userId,
-    title: input.title,
-    source_text: input.sourceText,
-    content_type: input.type,
-    difficulty: input.difficulty,
-  }).select('id').single();
-  if (setError || !set) throw new Error('Could not save the study set.');
+  const store: SaveGeneratedStore = {
+    async insertStudySet(ownerId, values) {
+      const { data, error } = await client.from('study_sets').insert({
+        user_id: ownerId,
+        title: values.title,
+        source_text: values.sourceText,
+        content_type: values.type,
+        difficulty: values.difficulty,
+      }).select('id').single();
+      return { id: data?.id ?? null, error };
+    },
+    async insertFlashcards(studySetId, cards) {
+      const { error } = await client.from('flashcards').insert(cards.map(card => ({ ...card, study_set_id: studySetId })));
+      return { error };
+    },
+    async insertNotes(studySetId, notes, summary) {
+      const { error } = await client.from('revision_notes').insert({ study_set_id: studySetId, content: notes, summary });
+      return { error };
+    },
+    async insertQuiz(studySetId, questions) {
+      const { error } = await client.from('quizzes').insert({ study_set_id: studySetId, questions });
+      return { error };
+    },
+    async deleteStudySet(ownerId, studySetId) {
+      const { error } = await client.from('study_sets').delete().eq('id', studySetId).eq('user_id', ownerId);
+      return { error };
+    },
+  };
 
-  let childError: unknown = null;
-  if (input.type === 'flashcards') {
-    const { error } = await client.from('flashcards').insert((result.flashcards || []).map(card => ({ ...card, study_set_id: set.id })));
-    childError = error;
-  } else if (input.type === 'notes') {
-    const { error } = await client.from('revision_notes').insert({
-      study_set_id: set.id,
-      content: result.notes || [],
-      summary: result.summary || '',
-    });
-    childError = error;
-  } else {
-    const { error } = await client.from('quizzes').insert({ study_set_id: set.id, questions: result.quiz || [] });
-    childError = error;
+  try {
+    return await saveGeneratedWithStore(store, userId, input, result);
+  } catch (error) {
+    if (error instanceof SaveGeneratedError) {
+      console.error('[study-set/save] Persistence operation failed', {
+        stage: error.stage,
+        code: error.code,
+        rollbackCode: error.rollbackCode,
+      });
+      throw new Error(error.message);
+    }
+    throw error;
   }
-
-  if (childError) {
-    await client.from('study_sets').delete().eq('id', set.id).eq('user_id', userId);
-    throw new Error('Could not save the generated study content.');
-  }
-  return set.id as string;
 }
